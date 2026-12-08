@@ -1,14 +1,17 @@
 import CartHeader from './components/CartHeader.jsx';
 import ProductForm from './components/ProductForm.jsx';
 import './App.css';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { keycloak } from './auth/keycloak.js';
-import { createCart, getReceipt } from './api/cartApi.js';
+import { addProduct, createCart, getReceipt } from './api/cartApi.js';
 import { useEffect } from 'react';
 import { getErrorMessage } from './api/errorMessages.js';
 
 function App({ initialAuthenticated }) {
-  const [submittedProduct, setSubmittedProduct] = useState(null);
+  const [isAddingProduct, setIsAddingProduct] = useState(false);
+  const [productError, setProductError] = useState('');
+  const [productSuccess, setProductSuccess] = useState('');
+  const productSubmissionInFlight = useRef(false);
 
   const [signInError, setSignInError] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -22,8 +25,39 @@ function App({ initialAuthenticated }) {
   const [isLoadingReceipt, setIsLoadingReceipt] = useState(false);
   const [receiptError, setReceiptError] = useState('');
 
-  function handleProductSubmit(product) {
-    setSubmittedProduct(product);
+  async function handleProductSubmit(product) {
+    if (!cartId || productSubmissionInFlight.current || isLoadingReceipt) {
+      return;
+    }
+
+    productSubmissionInFlight.current = true;
+    setIsAddingProduct(true);
+    setProductError('');
+    setProductSuccess('');
+    let productAdded = false;
+
+    try {
+      await addProduct(cartId, product);
+      productAdded = true;
+      setProductSuccess('One unit added to your cart.');
+      setReceipt(null);
+      setReceiptError('');
+      setIsLoadingReceipt(true);
+      const updatedReceipt = await getReceipt(cartId);
+      setReceipt(updatedReceipt);
+    } catch (error) {
+      if (productAdded) {
+        setReceiptError(
+          `The product was added, but the receipt could not be refreshed. ${getErrorMessage(error)} Use Refresh receipt to try again.`,
+        );
+      } else {
+        setProductError(getErrorMessage(error));
+      }
+    } finally {
+      setIsAddingProduct(false);
+      setIsLoadingReceipt(false);
+      productSubmissionInFlight.current = false;
+    }
   }
 
   async function handleSignIn() {
@@ -55,6 +89,10 @@ function App({ initialAuthenticated }) {
   }
 
   async function handleLoadReceipt() {
+    if (!cartId || productSubmissionInFlight.current) {
+      return;
+    }
+
     setReceiptError('');
     setIsLoadingReceipt(true);
 
@@ -122,7 +160,7 @@ function App({ initialAuthenticated }) {
               <button
                 type='button'
                 onClick={handleLoadReceipt}
-                disabled={isLoadingReceipt}
+                disabled={isLoadingReceipt || isAddingProduct}
               >
                 {isLoadingReceipt ? 'Loading receipt…' : 'Refresh receipt'}
               </button>
@@ -154,21 +192,28 @@ function App({ initialAuthenticated }) {
                       </tbody>
                     </table>
                   )}
+
+                  <dl>
+                    <dt>Subtotal</dt>
+                    <dd>£{receipt.subtotal}</dd>
+                    <dt>Discount</dt>
+                    <dd>£{receipt.discount}</dd>
+                    <dt>Total</dt>
+                    <dd>£{receipt.total}</dd>
+                  </dl>
                 </>
               )}
             </section>
           )}
 
-          <ProductForm onProductSubmit={handleProductSubmit} />
-
-          {submittedProduct && (
-            <section aria-labelledby='submitted-product-heading'>
-              <h2 id='submitted-product-heading'>Submitted Product</h2>
-              <p>Product ID: {submittedProduct.id}</p>
-              <p>Product Name: {submittedProduct.name}</p>
-              <p>Unit Price: £{submittedProduct.price}</p>
-            </section>
-          )}
+          {!cartId && <p>Create a cart before adding products.</p>}
+          <ProductForm
+            onProductSubmit={handleProductSubmit}
+            disabled={!cartId || isLoadingReceipt}
+            isSubmitting={isAddingProduct}
+          />
+          {productError && <p role='alert'>{productError}</p>}
+          {productSuccess && <p role='status'>{productSuccess}</p>}
         </>
       )}
     </main>

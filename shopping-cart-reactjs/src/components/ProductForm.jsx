@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-function ProductForm({ onProductSubmit }) {
+function ProductForm({ onProductSubmit, disabled = false, isSubmitting = false }) {
   const [productId, setProductId] = useState('');
   const [productName, setProductName] = useState('');
   const [price, setPrice] = useState('');
@@ -8,6 +8,10 @@ function ProductForm({ onProductSubmit }) {
 
   function handleSubmit(event) {
     event.preventDefault();
+
+    if (disabled || isSubmitting) {
+      return;
+    }
 
     if (!productId.trim()) {
       setError('Product ID is required.');
@@ -42,6 +46,7 @@ function ProductForm({ onProductSubmit }) {
             type='text'
             value={productId}
             onChange={(event) => setProductId(event.target.value)}
+            disabled={disabled || isSubmitting}
             required
           />
         </div>
@@ -53,6 +58,7 @@ function ProductForm({ onProductSubmit }) {
             type='text'
             value={productName}
             onChange={(event) => setProductName(event.target.value)}
+            disabled={disabled || isSubmitting}
             required
           />
         </div>
@@ -66,12 +72,15 @@ function ProductForm({ onProductSubmit }) {
             step='any'
             value={price}
             onChange={(event) => setPrice(event.target.value)}
+            disabled={disabled || isSubmitting}
             required
           />
         </div>
 
         {error && <p role='alert'>{error}</p>}
-        <button type='submit'>Add one unit</button>
+        <button type='submit' disabled={disabled || isSubmitting}>
+          {isSubmitting ? 'Adding product…' : 'Add one unit'}
+        </button>
       </form>
     </section>
   );

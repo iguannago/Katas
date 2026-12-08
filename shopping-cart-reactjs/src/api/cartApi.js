@@ -77,3 +77,17 @@ export async function getReceipt(cartId) {
 
   return response.json();
 }
+
+export async function addProduct(cartId, product) {
+  await apiRequest(`/carts/${encodeURIComponent(cartId)}/items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+    }),
+  });
+}
