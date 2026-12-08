@@ -1,5 +1,6 @@
 import CartHeader from './components/CartHeader.jsx';
 import ProductForm from './components/ProductForm.jsx';
+import Receipt from './components/Receipt.jsx';
 import './App.css';
 import { useRef, useState } from 'react';
 import { keycloak } from './auth/keycloak.js';
@@ -111,111 +112,109 @@ function App({ initialAuthenticated }) {
   }, [cartId]);
 
   return (
-    <main>
+    <main className='app-shell'>
       <CartHeader
         title='Shopping cart'
-        description='Manage your cart and view your receipt.'
+        description='Build your cart, keep track of the details, and see every saving.'
       />
 
-      <section aria-label='Sign-in status'>
-        {initialAuthenticated ? (
-          <p>
-            Signed in as{' '}
-            {keycloak.tokenParsed?.preferred_username ?? 'authenticated user'}
-          </p>
-        ) : (
-          <>
-            <p>Sign in to manage your shopping cart.</p>
-            <button type='button' onClick={handleSignIn} disabled={isSigningIn}>
-              {isSigningIn ? 'Redirecting…' : 'Sign in'}
-            </button>
-          </>
+      <section className='session-bar' aria-label='Sign-in status'>
+        <div className='session-copy'>
+          <span className={`session-dot${initialAuthenticated ? ' session-dot-active' : ''}`} aria-hidden='true' />
+          {initialAuthenticated ? (
+            <div>
+              <p className='session-title'>
+                Signed in as{' '}
+                <strong>{keycloak.tokenParsed?.preferred_username ?? 'authenticated user'}</strong>
+              </p>
+              <p className='session-description'>Your cart is private to your account.</p>
+            </div>
+          ) : (
+            <div>
+              <p className='session-title'>A cart of your own</p>
+              <p className='session-description'>Sign in to manage your shopping cart.</p>
+            </div>
+          )}
+        </div>
+        {!initialAuthenticated && (
+          <button className='button-primary' type='button' onClick={handleSignIn} disabled={isSigningIn}>
+            {isSigningIn ? 'Redirecting…' : 'Sign in'}
+          </button>
         )}
-
-        {signInError && <p role='alert'>{signInError}</p>}
+        {initialAuthenticated && <span className='status-badge'>Signed in</span>}
+        {signInError && <p className='notice notice-error' role='alert'>{signInError}</p>}
       </section>
 
-      {initialAuthenticated && (
-        <>
-          <section aria-labelledby='cart-heading'>
-            <h2 id='cart-heading'>Your cart</h2>
+      {initialAuthenticated ? (
+        <div className='workspace-grid'>
+          <div className='workspace-controls'>
+            <section className='panel cart-panel' aria-labelledby='cart-heading'>
+              <div className='panel-heading'>
+                <div>
+                  <p className='eyebrow'>01 / Get started</p>
+                  <h2 id='cart-heading'>Your cart</h2>
+                </div>
+                <span className={`status-badge${cartId ? '' : ' status-badge-neutral'}`}>
+                  {cartId ? 'Active' : 'Not created'}
+                </span>
+              </div>
 
-            {cartId ? <p>Cart ID: {cartId}</p> : <p>No cart selected.</p>}
-
-            <button
-              type='button'
-              onClick={handleCreateCart}
-              disabled={isCreatingCart || cartId !== null}
-            >
-              {isCreatingCart ? 'Creating cart…' : 'Create cart'}
-            </button>
-
-            {cartError && <p role='alert'>{cartError}</p>}
-          </section>
-
-          {cartId && (
-            <section aria-labelledby='receipt-heading'>
-              <h2 id='receipt-heading'>Receipt</h2>
+              {cartId ? (
+                <div className='cart-reference'>
+                  <span>Cart reference</span>
+                  <code>{cartId}</code>
+                </div>
+              ) : (
+                <p className='section-description'>Start with a fresh cart. Then add the products you need.</p>
+              )}
 
               <button
+                className='button-secondary button-full'
                 type='button'
-                onClick={handleLoadReceipt}
-                disabled={isLoadingReceipt || isAddingProduct}
+                onClick={handleCreateCart}
+                disabled={isCreatingCart || cartId !== null}
               >
-                {isLoadingReceipt ? 'Loading receipt…' : 'Refresh receipt'}
+                {isCreatingCart ? 'Creating cart…' : 'Create cart'}
               </button>
-
-              {receiptError && <p role='alert'>{receiptError}</p>}
-
-              {receipt && (
-                <>
-                  {receipt.lines.length === 0 ? (
-                    <p>Your cart is empty.</p>
-                  ) : (
-                    <table>
-                      <caption>Products in your cart</caption>
-                      <thead>
-                        <tr>
-                          <th scope='col'>Product</th>
-                          <th scope='col'>Quantity</th>
-                          <th scope='col'>Unit price</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {receipt.lines.map((line) => (
-                          <tr key={line.product.id}>
-                            <td>{line.product.name}</td>
-                            <td>{line.quantity}</td>
-                            <td>£{line.product.price}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-
-                  <dl>
-                    <dt>Subtotal</dt>
-                    <dd>£{receipt.subtotal}</dd>
-                    <dt>Discount</dt>
-                    <dd>£{receipt.discount}</dd>
-                    <dt>Total</dt>
-                    <dd>£{receipt.total}</dd>
-                  </dl>
-                </>
-              )}
+              {cartError && <p className='notice notice-error' role='alert'>{cartError}</p>}
             </section>
-          )}
 
-          {!cartId && <p>Create a cart before adding products.</p>}
-          <ProductForm
-            onProductSubmit={handleProductSubmit}
-            disabled={!cartId || isLoadingReceipt}
-            isSubmitting={isAddingProduct}
+            <div className='panel product-panel'>
+              {!cartId && <p className='notice notice-info'>Create a cart before adding products.</p>}
+              <ProductForm
+                onProductSubmit={handleProductSubmit}
+                disabled={!cartId || isLoadingReceipt}
+                isSubmitting={isAddingProduct}
+              />
+              {productError && <p className='notice notice-error' role='alert'>{productError}</p>}
+              {productSuccess && <p className='notice notice-success' role='status'>{productSuccess}</p>}
+            </div>
+          </div>
+
+          <Receipt
+            cartId={cartId}
+            receipt={receipt}
+            isLoading={isLoadingReceipt}
+            error={receiptError}
+            onRefresh={handleLoadReceipt}
+            disabled={isAddingProduct}
           />
-          {productError && <p role='alert'>{productError}</p>}
-          {productSuccess && <p role='status'>{productSuccess}</p>}
-        </>
+        </div>
+      ) : (
+        <section className='welcome-panel' aria-labelledby='welcome-heading'>
+          <div className='welcome-intro'>
+            <p className='eyebrow'>A clearer way to shop</p>
+            <h2 id='welcome-heading'>From your first item<br />to your final total.</h2>
+            <p>Keep your products together and your receipt easy to read. Sign in to get started.</p>
+          </div>
+          <ol className='welcome-steps'>
+            <li><span aria-hidden='true'>01</span><div><h3>Create your cart</h3><p>A fresh start, just for you.</p></div></li>
+            <li><span aria-hidden='true'>02</span><div><h3>Add your products</h3><p>One unit at a time, with clear prices.</p></div></li>
+            <li><span aria-hidden='true'>03</span><div><h3>Check your receipt</h3><p>Every item, saving and total in one place.</p></div></li>
+          </ol>
+        </section>
       )}
+      <footer className='page-footer'>A simple cart. All the details.</footer>
     </main>
   );
 }

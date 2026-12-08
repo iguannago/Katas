@@ -67,7 +67,7 @@ describe('adding products through the API', () => {
     expect(screen.getByRole('status').textContent).toBe('One unit added to your cart.');
     expect(screen.queryByRole('heading', { name: 'Submitted Product' })).toBeNull();
     expect(screen.getAllByRole('definition').map((item) => item.textContent)).toEqual([
-      '£2.5', '£0', '£2.5',
+      '£2.50', '£0.00', '£2.50',
     ]);
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       '/api/carts', '/api/carts/cart-id/items', '/api/carts/cart-id/receipt',
